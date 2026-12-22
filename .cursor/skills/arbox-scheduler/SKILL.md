@@ -30,10 +30,10 @@ A single-process Go binary (`cmd/arbox`) that:
   When swapping between nanobot / OpenClaw / dev iteration, stop the
   other one first.
 - **Cloudflare bot-fight blocks hosting-ASN IPs.** Fly.io Frankfurt
-  gets 403 + HTML challenge; Oracle Cloud and residential IPs pass.
+  gets 403 + HTML challenge; the current cloud provider and residential IPs pass.
   PR #3 added browser-impersonation headers (Safari UA + Origin/Referer
   matching `app.arboxapp.com`) which is what keeps us working on
-  Oracle today. If a 403 lands on a new host, first check those headers
+  the current host today. If a 403 lands on a new host, first check those headers
   are still applied (`internal/arboxapi/client.go` →
   `applyCommonHeaders`), THEN try a different ASN.
 - **HTTP 514 from Arbox is terminal.** `medicalWavierRestricted` /

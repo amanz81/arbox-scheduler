@@ -2,8 +2,8 @@
 
 A Go CLI + always-on daemon that **auto-books your weekly classes on
 [Arbox](https://arboxapp.com/)** the moment the booking window opens.
-Runs on a tiny Linux host (current production target: **Oracle Cloud Free
-Tier VM**, ~7 MB RSS) and is controlled end-to-end from **Telegram**.
+Runs on a tiny Linux host (current production target: **a cloud
+provider's free-tier VM**, ~7 MB RSS) and is controlled end-to-end from **Telegram**.
 
 - 24h booking window for most weekdays, **48h on Sunday** — handled per class.
 - **Proactive scheduler:** wakes ~8 s before each window, then retries every
@@ -29,7 +29,7 @@ Tier VM**, ~7 MB RSS) and is controlled end-to-end from **Telegram**.
 
 1. [What it does](#what-it-does)
 2. [Quick start (local)](#quick-start-local)
-3. [Quick start (Oracle VM — current production)](#quick-start-oracle-vm--current-production)
+3. [Quick start (cloud VM — current production)](#quick-start-cloud-vm--current-production)
 4. [Updating the code](#updating-the-code)
 5. [Configuration](#configuration)
 6. [Telegram commands](#telegram-commands)
@@ -117,17 +117,17 @@ or deploy to a VPS via [`docs/DEPLOY-ORACLE.md`](docs/DEPLOY-ORACLE.md).
 
 ---
 
-## Quick start (Oracle VM — current production)
+## Quick start (cloud VM — current production)
 
-The daemon currently runs on an **Oracle Cloud Always-Free Tier VM**
-(AMD shape, 2 CPU, 1 GB RAM, 45 GB disk) as a systemd unit, alongside
+The daemon currently runs on a **cloud provider's always-free tier VM**
+(2 CPU, 1 GB RAM, 45 GB disk) as a systemd unit, alongside
 [nanobot](#nanobot--mcp-integration-same-host). Cost: **$0/month**.
 
-Why Oracle: Arbox's API is fronted by Cloudflare with Bot Fight Mode on,
-and Cloudflare scores IP reputation by ASN. Oracle Cloud Frankfurt passes
-cleanly; some hosting-heavy ASNs (Fly, parts of Hetzner) get challenged.
-Oracle also has a true always-free tier (AMD micro + 4x Ampere A1), so
-total cost stays $0/month. Alternatives that also pass Cloudflare and
+Why this provider: Arbox's API is fronted by Cloudflare with Bot Fight
+Mode on, and Cloudflare scores IP reputation by ASN. The current
+provider's IPs pass cleanly; some hosting-heavy ASNs (Fly, parts of
+Hetzner) get challenged. The provider also has a true always-free tier,
+so total cost stays $0/month. Alternatives that also pass Cloudflare and
 cost little: Netcup (~€3/mo), Hetzner CAX11 (~€4/mo), or any home
 server on a residential IP.
 
@@ -135,8 +135,8 @@ Detailed walkthrough: [`docs/DEPLOY-ORACLE.md`](docs/DEPLOY-ORACLE.md).
 The 60-second version:
 
 ```bash
-# 1. Create Oracle Always-Free VM (Ubuntu 22.04, AMD micro). One-time.
-#    Open TCP/22 in the VCN security list.
+# 1. Create an always-free VM (Ubuntu 22.04). One-time.
+#    Open TCP/22 in the firewall / security rules.
 
 # 2. On the VM as ubuntu:
 mkdir -p ~/arbox/bin ~/arbox/data
@@ -170,7 +170,7 @@ sudo systemctl daemon-reload && sudo systemctl enable arbox
 # 4. First deploy — from your Mac:
 bash scripts/deploy-oracle.sh   # cross-compile, scp, systemctl restart, selftest
 
-# 5. Automate future deploys (optional) — once the Oracle-Deploy GitHub
+# 5. Automate future deploys (optional) — once the deploy GitHub
 #    Actions workflow lands (see docs/DEPLOY-ORACLE.md status note),
 #    every merge to main auto-deploys. Until then stick with the manual
 #    script above; it's fast enough (~10 s) for day-to-day use.
@@ -185,7 +185,7 @@ After this, control the app entirely from Telegram (see next section).
 Day-to-day loop when you change the Go source:
 
 ```bash
-# 1. Branch off main (main is what Oracle runs)
+# 1. Branch off main (main is what production runs)
 git checkout main && git pull
 git checkout -b feat/<short-name>
 
@@ -203,11 +203,11 @@ gh pr create --fill
 
 # 5. Merge the PR (branch protection requires a PR; 0 reviews needed; squash).
 
-# 6. Deploy to Oracle. Two ways, same sequence:
+# 6. Deploy to the production VM. Two ways, same sequence:
 #    a) Manual (available now):
 #         bash scripts/deploy-oracle.sh
-#       Builds linux/amd64, scps to Oracle, systemctl restart, selftest.
-#    b) Automated (once the Oracle-Deploy workflow lands):
+#       Builds linux/amd64, scps to the VM, systemctl restart, selftest.
+#    b) Automated (once the deploy workflow lands):
 #         GitHub Actions cross-compiles, scps, restarts, selftests on every
 #         merge to main. Telegram "🟢 Online" pings when the new rev boots.
 ```
@@ -223,7 +223,7 @@ or on your Mac check out a known-good SHA and `bash scripts/deploy-oracle.sh`
 Two files matter:
 
 - **`config.yaml`** — checked into the repo. Edit it once when you set up.
-- **`.env`** — secrets. Gitignored. On Oracle it lives at `~/arbox/data/.env` (path controlled by `ARBOX_ENV_FILE`; auto-created on first login).
+- **`.env`** — secrets. Gitignored. On the VM it lives at `~/arbox/data/.env` (path controlled by `ARBOX_ENV_FILE`; auto-created on first login).
 
 ### `config.yaml` — minimum viable
 
@@ -326,7 +326,7 @@ Claude / OpenAI tool-calling. It runs in the same process as everything
 else; no extra service to operate.
 
 - **Loopback-only default** (`127.0.0.1:8080`) — both arbox and nanobot
-  run as the same user on the same Oracle VM, so there's no network
+  run as the same user on the same VM, so there's no network
   exposure. Override with `ARBOX_HTTP_ADDR=:8080` only if you need to
   reach it from outside the host.
 - **Two-tier bearer auth**: `ARBOX_API_READ_TOKEN` (GETs only) and
@@ -334,7 +334,7 @@ else; no extra service to operate.
 - **Mutations require `?confirm=1`** on the URL on top of the admin
   token (belt + suspenders — an LLM has to consciously opt in).
 - **60 req/min per token, burst 30**. Audit log at
-  `~/arbox/data/audit.jsonl` on Oracle records every mutation (override
+  `~/arbox/data/audit.jsonl` on the VM records every mutation (override
   path via `ARBOX_AUDIT_LOG`).
 - **OpenAPI 3.1 spec** at `/api/v1/openapi.json` — nanobot discovers
   tools from it automatically.
@@ -347,15 +347,15 @@ See:
 - [docs/NANOBOT.md](docs/NANOBOT.md) — exact nanobot config snippet for
   the same-VM loopback setup.
 
-### Enable it on Oracle
+### Enable it on the VM
 
 ```bash
-ssh oracle-vps 'cat >> ~/arbox/data/.env' <<EOF
+ssh your-vps 'cat >> ~/arbox/data/.env' <<EOF
 ARBOX_API_READ_TOKEN=$(openssl rand -hex 32)
 ARBOX_API_ADMIN_TOKEN=$(openssl rand -hex 32)
 EOF
-ssh oracle-vps 'sudo systemctl restart arbox'
-ssh oracle-vps 'curl -s http://127.0.0.1:8080/api/v1/healthz'   # → {"ok":true, ...}
+ssh your-vps 'sudo systemctl restart arbox'
+ssh your-vps 'curl -s http://127.0.0.1:8080/api/v1/healthz'   # → {"ok":true, ...}
 ```
 
 ---
@@ -373,7 +373,7 @@ Everything user/gym-specific is one of:
 | `.env` | `ARBOX_EMAIL`, `ARBOX_PASSWORD` | Member login | env vars / host secrets |
 | `.env` | `ARBOX_TOKEN`, `ARBOX_REFRESH_TOKEN` | Auto-managed | – |
 | `.env` | `ARBOX_BOX_ID`, `ARBOX_LOCATIONS_BOX_ID` | Discovered (re-discovered if `gym:` is set) | – |
-| `.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram control | `~/arbox/data/.env` on Oracle |
+| `.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram control | `~/arbox/data/.env` on the VM |
 | systemd unit | `Environment=TZ=...` | Process timezone | leave default; `ARBOX_TIMEZONE` in `.env` overrides config |
 | systemd unit | `ExecStart=... --interval=1m --lookahead=7` | Daemon tick rate / lookahead | edit `/etc/systemd/system/arbox.service` |
 
@@ -395,7 +395,7 @@ provider, those are the only constants likely to need rebalancing.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│  Oracle Cloud Free VM (ubuntu@152.x.x.x, AMD micro, systemd)         │
+│  Cloud free-tier VM (user@x.x.x.x, systemd)                          │
 │                                                                      │
 │  ├─ arbox.service    — the daemon (this repo)                        │
 │  │  ┌─ Telegram bot (long-poll) ──► /status /morning /setup /pause   │
@@ -467,7 +467,7 @@ boundary.
 See the detailed endpoint reference in [docs/API.md](docs/API.md) and
 the nanobot wiring walkthrough (with the exact JSON snippet) in
 [docs/NANOBOT.md](docs/NANOBOT.md). The [HTTP API section above](#http-api-llm-agents--nanobot)
-has the one-command enable-it-on-Oracle recipe.
+has the one-command enable-it-on-the-VM recipe.
 
 Design properties:
 
@@ -516,11 +516,11 @@ Or stricter — just say so and we can wire a token-bucket on
 
 - `.env` and any token/state files (`pause.json`, `user_plan.yaml`,
   `booking_attempts.json`) are written `0600` by the binary.
-- On Oracle, secrets live in `~/arbox/data/.env` owned by `ubuntu:ubuntu`
+- On the VM, secrets live in `~/arbox/data/.env` owned by `ubuntu:ubuntu`
   mode `600`. Nothing sensitive is in the binary or the repo.
 - Deploys use a **dedicated ed25519 key** (`~/.ssh/arbox-deploy-ci`) whose
   pubkey is the only CI-authorised entry in `authorized_keys`; the
-  private half is only in the `ORACLE_SSH_KEY` GitHub repo secret.
+  private half is only in the `SSH_KEY` GitHub repo secret.
 - The Telegram bot ignores any chat id other than `TELEGRAM_CHAT_ID`.
 - The booking machinery is gated by `bookerMu` so the proactive goroutine
   and the safety-net ticker can never fire `BookClass` for the same
