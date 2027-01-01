@@ -24,6 +24,12 @@ const (
 type setupSession struct {
 	Version    int                            `json:"v"`
 	Candidates map[string][]setupCandidate    `json:"candidates"`
+	// Dates: weekday key -> ISO date of the occurrence whose classes are in
+	// Candidates[key]. Usually the next occurrence; when that day has no
+	// published classes (box closed / not yet published) the candidates come
+	// from the following occurrence, and Dates records which one — date
+	// labels and one-time overrides must target the displayed date.
+	Dates map[string]string `json:"dates,omitempty"`
 	Picks      map[string][]int               `json:"picks"` // weekday key -> indices into Candidates[key]; [0] is the day's primary, the rest are extras (additional same-day bookings)
 	// Modes: weekday key -> setupMode*. Absent means persistent.
 	Modes map[string]string `json:"modes,omitempty"`
@@ -81,7 +87,7 @@ func snapshotSetupState(cfg *config.Config, sess *setupSession) {
 		} else {
 			sess.PlanSnapshot[dayKey] = nil
 		}
-		if date := nextDateForDayKey(dayKey, loc); date != "" {
+		if date := sessionDateForDay(sess, dayKey, loc); date != "" {
 			if v, ok := ovWrap.Overrides[date]; ok {
 				vv := v
 				sess.OverrideSnapshot[date] = &vv
