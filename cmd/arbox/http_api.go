@@ -12,7 +12,7 @@ package main
 //     doing everything else.
 //   * The server binds to ARBOX_HTTP_ADDR (default "127.0.0.1:8080" — the
 //     loopback-only default is deliberate: the production target is the
-//     Oracle Free Tier VM where nanobot runs as the same uid on the same
+//     VPS VM where nanobot runs as the same uid on the same
 //     host, so loopback is the least-exposed path. Set ARBOX_HTTP_ADDR to
 //     ":8080" explicitly if you want to listen on all interfaces, e.g.
 //     for running nanobot in a separate container on the same network).
@@ -38,7 +38,7 @@ import (
 
 const (
 	// defaultHTTPAddr is loopback-only on purpose. nanobot runs as the same
-	// uid on the same Oracle VM, so loopback is the least-exposed path that
+	// uid on the same VPS VM, so loopback is the least-exposed path that
 	// still works. Override with ARBOX_HTTP_ADDR=:8080 for separate-host or
 	// separate-container consumers.
 	defaultHTTPAddr  = "127.0.0.1:8080"

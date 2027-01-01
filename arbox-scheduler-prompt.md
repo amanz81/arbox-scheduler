@@ -7,7 +7,7 @@
 >
 > - [`README.md`](README.md) — user-facing overview + quick start
 > - [`docs/FORK-SETUP.md`](docs/FORK-SETUP.md) — "I want to run this" walkthrough
-> - [`docs/DEPLOY-ORACLE.md`](docs/DEPLOY-ORACLE.md) — production Oracle VM runbook
+> - [`docs/DEPLOY-VPS.md`](docs/DEPLOY-VPS.md) — production VPS VM runbook
 > - [`.cursor/skills/arbox-scheduler/SKILL.md`](.cursor/skills/arbox-scheduler/SKILL.md) — the skill an LLM should load when editing this repo
 >
 > Content below references `/data/`, `fly.toml`, `fly secrets`, etc. — none

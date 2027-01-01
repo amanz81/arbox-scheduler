@@ -108,7 +108,7 @@ $EDITOR config.yaml     # set timezone, gym substring, weekly plan, category_fil
 The daemon stays in the foreground; press `Ctrl-C` to stop it. To run it
 unattended, see the launchd / systemd / Task Scheduler recipes in
 [`docs/FORK-SETUP.md § 7`](docs/FORK-SETUP.md#7-keeping-it-running-in-the-background),
-or deploy to a VPS via [`docs/DEPLOY-ORACLE.md`](docs/DEPLOY-ORACLE.md).
+or deploy to a VPS via [`docs/DEPLOY-VPS.md`](docs/DEPLOY-VPS.md).
 
 > **⚠️ The LLM / API / MCP surface is OFF by default and should stay that
 > way until you've verified the booker itself works for at least a week.**
@@ -131,7 +131,7 @@ so total cost stays $0/month. Alternatives that also pass Cloudflare and
 cost little: Netcup (~€3/mo), Hetzner CAX11 (~€4/mo), or any home
 server on a residential IP.
 
-Detailed walkthrough: [`docs/DEPLOY-ORACLE.md`](docs/DEPLOY-ORACLE.md).
+Detailed walkthrough: [`docs/DEPLOY-VPS.md`](docs/DEPLOY-VPS.md).
 The 60-second version:
 
 ```bash
@@ -149,7 +149,7 @@ mkdir -p ~/arbox/bin ~/arbox/data
 #   TELEGRAM_CHAT_ID=123456789
 chmod 600 ~/arbox/data/.env
 
-# 3. Install the systemd unit (see docs/DEPLOY-ORACLE.md for the full file):
+# 3. Install the systemd unit (see docs/DEPLOY-VPS.md for the full file):
 sudo tee /etc/systemd/system/arbox.service >/dev/null <<'UNIT'
 [Unit]
 Description=arbox-scheduler daemon (auto-book Arbox CrossFit classes)
@@ -168,10 +168,10 @@ UNIT
 sudo systemctl daemon-reload && sudo systemctl enable arbox
 
 # 4. First deploy — from your Mac:
-bash scripts/deploy-oracle.sh   # cross-compile, scp, systemctl restart, selftest
+bash scripts/deploy-vps.sh   # cross-compile, scp, systemctl restart, selftest
 
 # 5. Automate future deploys (optional) — once the deploy GitHub
-#    Actions workflow lands (see docs/DEPLOY-ORACLE.md status note),
+#    Actions workflow lands (see docs/DEPLOY-VPS.md status note),
 #    every merge to main auto-deploys. Until then stick with the manual
 #    script above; it's fast enough (~10 s) for day-to-day use.
 ```
@@ -205,7 +205,7 @@ gh pr create --fill
 
 # 6. Deploy to the production VM. Two ways, same sequence:
 #    a) Manual (available now):
-#         bash scripts/deploy-oracle.sh
+#         bash scripts/deploy-vps.sh
 #       Builds linux/amd64, scps to the VM, systemctl restart, selftest.
 #    b) Automated (once the deploy workflow lands):
 #         GitHub Actions cross-compiles, scps, restarts, selftests on every
@@ -213,7 +213,7 @@ gh pr create --fill
 ```
 
 Rollback: either `git revert <sha> && git push` (CI redeploys, ~1 min),
-or on your Mac check out a known-good SHA and `bash scripts/deploy-oracle.sh`
+or on your Mac check out a known-good SHA and `bash scripts/deploy-vps.sh`
 (~10 s). State files on `~/arbox/data/` are never touched by a deploy.
 
 ---
@@ -553,9 +553,9 @@ internal/arboxapi/               # member API client (login, schedule, book, wai
 internal/config/                 # YAML load + validate + env overrides
 internal/schedule/               # window math (24h / Sunday-48h, DST-correct)
 internal/notify/                 # Telegram + stdout notifiers
-scripts/deploy-oracle.sh         # manual deploy Mac → Oracle VM
-.github/workflows/oracle-deploy.yml  # CI: test + auto-deploy on merge to main
-docs/DEPLOY-ORACLE.md            # detailed Oracle walkthrough (production)
+scripts/deploy-vps.sh         # manual deploy Mac → VPS VM
+.github/workflows/vps-deploy.yml  # CI: test + auto-deploy on merge to main
+docs/DEPLOY-VPS.md            # detailed VPS walkthrough (production)
 docs/FORK-SETUP.md               # "I want to run this for my own gym" guide
 ```
 

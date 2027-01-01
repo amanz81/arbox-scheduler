@@ -6,7 +6,7 @@ import (
 )
 
 // dataDir is the directory that holds persistent runtime files (.env,
-// user_plan.yaml, setup_session.json). On the production Oracle VM this is
+// user_plan.yaml, setup_session.json). On the production VPS VM this is
 // ~/arbox/data/; locally it is
 // the directory containing .env (often the repo root).
 func dataDir() string {

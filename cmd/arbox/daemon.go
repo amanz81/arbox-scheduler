@@ -22,7 +22,7 @@ import (
 var Version = "dev"
 
 // newDaemonCmd is the long-running process we ship to the production host
-// (Oracle Free Tier VM today; anything Linux or a container works).
+// (VPS VM today; anything Linux or a container works).
 //
 // For now it's a HEARTBEAT + RESOLVE daemon: every `--interval`, fetch the
 // next N days of options and log what's coming, including the countdown to

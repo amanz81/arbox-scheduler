@@ -22,16 +22,16 @@ surface as the single source of truth.
 
 ---
 
-## Production setup on the same Oracle VM
+## Production setup on the same VPS VM
 
-Both the daemon and nanobot run on the same Oracle Free Tier VM, as the
+Both the daemon and nanobot run on the same VPS VM, as the
 same `ubuntu` user, under systemd. No network path involved in the
 nanobot → arbox link: `arbox-mcp` is a subprocess nanobot launches over
 stdio, and `arbox-mcp` itself calls the daemon at `http://127.0.0.1:8080`
 (loopback). No ports exposed anywhere.
 
 ```
-┌─ Oracle VM (ubuntu) ──────────────────────────────────────────────┐
+┌─ VPS VM (ubuntu) ──────────────────────────────────────────────┐
 │                                                                   │
 │   arbox.service     ── daemon + /api/v1 on 127.0.0.1:8080         │
 │                                    ▲                              │
@@ -49,12 +49,12 @@ stdio, and `arbox-mcp` itself calls the daemon at `http://127.0.0.1:8080`
 ## 1. Enable the HTTP API on the daemon side
 
 ```bash
-ssh oracle-vps 'cat >> ~/arbox/data/.env' <<EOF
+ssh vps 'cat >> ~/arbox/data/.env' <<EOF
 ARBOX_API_READ_TOKEN=$(openssl rand -hex 32)
 ARBOX_API_ADMIN_TOKEN=$(openssl rand -hex 32)
 EOF
-ssh oracle-vps 'sudo systemctl restart arbox'
-ssh oracle-vps 'sudo journalctl -u arbox -n 5 --no-pager | grep "\[http\]"'
+ssh vps 'sudo systemctl restart arbox'
+ssh vps 'sudo journalctl -u arbox -n 5 --no-pager | grep "\[http\]"'
 # → [http] listening on 127.0.0.1:8080 (read=… admin=…)
 ```
 
@@ -65,7 +65,7 @@ LLM can still see everything but can't act.
 Verify from the VM:
 
 ```bash
-ssh oracle-vps 'curl -s http://127.0.0.1:8080/api/v1/healthz'
+ssh vps 'curl -s http://127.0.0.1:8080/api/v1/healthz'
 # → {"ok":true}
 ```
 
@@ -74,21 +74,21 @@ ssh oracle-vps 'curl -s http://127.0.0.1:8080/api/v1/healthz'
 ## 2. Drop the `arbox-mcp` binary on the VM
 
 It ships next to the daemon binary under `~/arbox/bin/`. The repo's
-`scripts/deploy-oracle.sh` cross-compiles both binaries on every run —
+`scripts/deploy-vps.sh` cross-compiles both binaries on every run —
 just re-run it after pulling this repo. Manual one-off:
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
   -trimpath -ldflags "-s -w -X main.Version=$(git rev-parse --short HEAD)" \
   -o /tmp/arbox-mcp ./cmd/arbox-mcp
-scp /tmp/arbox-mcp oracle-vps:~/arbox/bin/arbox-mcp
-ssh oracle-vps 'chmod +x ~/arbox/bin/arbox-mcp'
+scp /tmp/arbox-mcp vps:~/arbox/bin/arbox-mcp
+ssh vps 'chmod +x ~/arbox/bin/arbox-mcp'
 ```
 
 Smoke-test the shim directly (no nanobot involved):
 
 ```bash
-ssh oracle-vps 'set -a; . ~/arbox/data/.env; set +a; \
+ssh vps 'set -a; . ~/arbox/data/.env; set +a; \
   ARBOX_API_TOKEN=$ARBOX_API_READ_TOKEN \
   printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}" \
   | ~/arbox/bin/arbox-mcp'
@@ -102,7 +102,7 @@ ssh oracle-vps 'set -a; . ~/arbox/data/.env; set +a; \
 ### 3a. Set the token
 
 ```bash
-ssh oracle-vps 'cat >> ~/.nanobot/secrets.env' <<'EOF'
+ssh vps 'cat >> ~/.nanobot/secrets.env' <<'EOF'
 
 # Arbox scheduler MCP — read-only by default. Swap to ARBOX_API_ADMIN_TOKEN
 # if you want nanobot to book / cancel / pause (mutations still require
@@ -141,9 +141,9 @@ the LLM to see.
 ### 3c. Restart nanobot and check the log
 
 ```bash
-ssh oracle-vps 'sudo systemctl restart nanobot'
+ssh vps 'sudo systemctl restart nanobot'
 sleep 3
-ssh oracle-vps 'sudo journalctl -u nanobot --since "10 seconds ago" \
+ssh vps 'sudo journalctl -u nanobot --since "10 seconds ago" \
   --no-pager | grep -E "arbox|tools registered"'
 # → MCP server 'arbox': connected, 12 tools registered
 ```
@@ -194,7 +194,7 @@ something like:
   `127.0.0.1:8080`; `arbox-mcp` talks to that loopback address; nanobot
   talks to `arbox-mcp` over stdio (not a network). Nothing is reachable
   from outside the VM. Verify with
-  `ssh oracle-vps 'ss -lntp | grep 8080'` — the owner should be `arbox`
+  `ssh vps 'ss -lntp | grep 8080'` — the owner should be `arbox`
   and the local address `127.0.0.1:8080`.
 - **Token kind matters.** The default wiring uses
   `ARBOX_API_READ_TOKEN`. Swap to the admin token **only** if you want
