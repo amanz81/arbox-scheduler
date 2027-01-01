@@ -107,7 +107,7 @@ func saveOneTimeForDay(cfgPath, dayKey string, s *setupSession) (string, string,
 		return "", "", err
 	}
 	loc := cfg.Location()
-	targetDate := nextDateForDayKey(dayKey, loc)
+	targetDate := sessionDateForDay(s, dayKey, loc)
 	if targetDate == "" {
 		return "", "", fmt.Errorf("could not compute next %s date", dayKey)
 	}
@@ -214,6 +214,20 @@ func mergeInvisibleExtras(s *setupSession, dayKey string, extras []config.ClassO
 // user's intent for "Just this Sunday" is the imminent one; the booking
 // window check that guards against already-past class_starts lives in
 // NextOptions, not here.
+// sessionDateForDay returns the ISO date a one-time override for dayKey
+// belongs to in the context of a setup session: the occurrence whose classes
+// the session displays (which may be the following occurrence when the
+// nearest one has no published classes). Sessions without a recorded date
+// fall back to the plain next occurrence.
+func sessionDateForDay(s *setupSession, dayKey string, loc *time.Location) string {
+	if s != nil && s.Dates != nil {
+		if d := s.Dates[dayKey]; d != "" {
+			return d
+		}
+	}
+	return nextDateForDayKey(dayKey, loc)
+}
+
 func nextDateForDayKey(dayKey string, loc *time.Location) string {
 	wd, ok := dayKeyToWeekday[strings.ToLower(dayKey)]
 	if !ok {
@@ -291,15 +305,15 @@ func applyPlanDay(cfgPath, dayKey string, val *config.DayConfig) error {
 }
 
 // applyOverrideForDay sets (val != nil) or removes (val == nil) the override
-// for the next occurrence of dayKey, pruning expired entries like
+// for the session's occurrence of dayKey, pruning expired entries like
 // saveOneTimeForDay does. Returns the ISO date the entry belongs to.
-func applyOverrideForDay(cfgPath, dayKey string, val *config.DayConfig) (string, error) {
+func applyOverrideForDay(cfgPath, dayKey string, val *config.DayConfig, s *setupSession) (string, error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return "", err
 	}
 	loc := cfg.Location()
-	targetDate := nextDateForDayKey(dayKey, loc)
+	targetDate := sessionDateForDay(s, dayKey, loc)
 	if targetDate == "" {
 		return "", fmt.Errorf("could not compute next %s date", dayKey)
 	}
@@ -370,8 +384,8 @@ func switchDayMode(cfgPath, dayKey, newMode string, s *setupSession) (string, st
 	if err != nil {
 		return "", "", err
 	}
-	date := nextDateForDayKey(dayKey, cfg.Location())
-	if _, err := applyOverrideForDay(cfgPath, dayKey, s.OverrideSnapshot[date]); err != nil {
+	date := sessionDateForDay(s, dayKey, cfg.Location())
+	if _, err := applyOverrideForDay(cfgPath, dayKey, s.OverrideSnapshot[date], s); err != nil {
 		return "", "", err
 	}
 	s.setDayMode(dayKey, setupModePersistent)
@@ -386,7 +400,7 @@ func switchDayMode(cfgPath, dayKey, newMode string, s *setupSession) (string, st
 // mode, since the plan is once again what applies. Returns the ISO date the
 // removed entry belonged to.
 func removeOneTimeForDay(cfgPath, dayKey string, s *setupSession) (string, error) {
-	isoDate, err := applyOverrideForDay(cfgPath, dayKey, nil)
+	isoDate, err := applyOverrideForDay(cfgPath, dayKey, nil, s)
 	if err != nil {
 		return "", err
 	}

@@ -67,7 +67,7 @@ func totalCandidates(cands map[string][]setupCandidate) int {
 }
 
 func handleTelegramSetup(ctx context.Context, hc *http.Client, base string, chatID, replyTo int64, cfg *config.Config, client *arboxapi.Client, locID int) error {
-	cands, err := buildSetupCandidates(ctx, cfg, client, locID, setupHorizonDays)
+	cands, candDates, err := buildSetupCandidates(ctx, cfg, client, locID, setupHorizonDays)
 	if err != nil {
 		return err
 	}
@@ -81,6 +81,7 @@ func handleTelegramSetup(ctx context.Context, hc *http.Client, base string, chat
 	sess := &setupSession{
 		Version:    1,
 		Candidates: cands,
+		Dates:      candDates,
 		Picks:      seedSetupPicksFromConfig(cfg, cands),
 	}
 	snapshotSetupState(cfg, sess)
@@ -119,8 +120,8 @@ func handleTelegramSetup(ctx context.Context, hc *http.Client, base string, chat
 		if !ok || len(row) == 0 {
 			continue
 		}
-		dateLabel := nextWeekdayDateLabel(dayKey, cfg)
-		kb, kbErr := buildSetupInlineKeyboard(dayKey, row, sess.Picks[dayKey], dateLabel, sess.dayMode(dayKey), hasOneTimeOverride(dayKey, cfg))
+		dateLabel := setupDateLabel(dayKey, cfg, sess)
+		kb, kbErr := buildSetupInlineKeyboard(dayKey, row, sess.Picks[dayKey], dateLabel, sess.dayMode(dayKey), hasOneTimeOverrideOn(cfg, sessionDateForDay(sess, dayKey, cfg.Location())))
 		if kbErr != nil {
 			return kbErr
 		}
@@ -167,15 +168,26 @@ func nextWeekdayDateLabel(dayKey string, cfg *config.Config) string {
 // messages render the weekly plan, so without this line a saved one-time
 // change is invisible there even though the daemon will honor it.
 func oneTimeOverrideNote(dayKey string, cfg *config.Config) string {
-	if cfg == nil || len(cfg.OneTimeOverrides) == 0 {
-		return ""
-	}
 	d, ok := nextWeekdayDate(dayKey, cfg)
 	if !ok {
 		return ""
 	}
-	ov, ok := cfg.OneTimeOverrides[d.Format("2006-01-02")]
+	return oneTimeOverrideNoteOn(dayKey, cfg, d.Format("2006-01-02"))
+}
+
+// oneTimeOverrideNoteOn is oneTimeOverrideNote for an explicit ISO date —
+// the occurrence a setup session is displaying, which may be later than the
+// plain next occurrence when that day has no published classes.
+func oneTimeOverrideNoteOn(dayKey string, cfg *config.Config, isoDate string) string {
+	if cfg == nil || len(cfg.OneTimeOverrides) == 0 || isoDate == "" {
+		return ""
+	}
+	ov, ok := cfg.OneTimeOverrides[isoDate]
 	if !ok {
+		return ""
+	}
+	d, err := time.ParseInLocation("2006-01-02", isoDate, cfg.Location())
+	if err != nil {
 		return ""
 	}
 	when := d.Format("02 Jan")
@@ -202,15 +214,39 @@ func oneTimeOverrideNote(dayKey string, cfg *config.Config) string {
 // next occurrence of dayKey. Drives the "🗑 Remove one-time" button in the
 // day's setup keyboard.
 func hasOneTimeOverride(dayKey string, cfg *config.Config) bool {
-	if cfg == nil || len(cfg.OneTimeOverrides) == 0 {
-		return false
-	}
 	d, ok := nextWeekdayDate(dayKey, cfg)
 	if !ok {
 		return false
 	}
-	_, ok = cfg.OneTimeOverrides[d.Format("2006-01-02")]
+	return hasOneTimeOverrideOn(cfg, d.Format("2006-01-02"))
+}
+
+// hasOneTimeOverrideOn reports whether a one-time override is saved for the
+// given ISO date.
+func hasOneTimeOverrideOn(cfg *config.Config, isoDate string) bool {
+	if cfg == nil || len(cfg.OneTimeOverrides) == 0 || isoDate == "" {
+		return false
+	}
+	_, ok := cfg.OneTimeOverrides[isoDate]
 	return ok
+}
+
+// setupDateLabel renders the "02 Jan" label for the occurrence a setup
+// session is displaying for dayKey (see sessionDateForDay), falling back to
+// the plain next occurrence for sessions without a recorded date.
+func setupDateLabel(dayKey string, cfg *config.Config, s *setupSession) string {
+	if cfg == nil {
+		return ""
+	}
+	iso := sessionDateForDay(s, dayKey, cfg.Location())
+	if iso == "" {
+		return ""
+	}
+	d, err := time.ParseInLocation("2006-01-02", iso, cfg.Location())
+	if err != nil {
+		return ""
+	}
+	return d.Format("02 Jan")
 }
 
 // setupButtonsPerRow controls keyboard width. Narrow phones truncate text
@@ -248,10 +284,10 @@ func setupDaySummaryLine(dayKey string, s *setupSession) string {
 func setupDayMessageText(dayKey string, cfg *config.Config, s *setupSession) string {
 	title := "*" + notify.EscapeMarkdownV2(prettyDayKey(dayKey)) + "*"
 	if cfg != nil {
-		if dl := nextWeekdayDateLabel(dayKey, cfg); dl != "" {
+		if dl := setupDateLabel(dayKey, cfg, s); dl != "" {
 			title += "  " + notify.EscapeMarkdownV2("· "+dl)
 		}
-		if note := oneTimeOverrideNote(dayKey, cfg); note != "" {
+		if note := oneTimeOverrideNoteOn(dayKey, cfg, sessionDateForDay(s, dayKey, cfg.Location())); note != "" {
 			title += "\n" + notify.EscapeMarkdownV2(note)
 		}
 	}
@@ -410,10 +446,12 @@ func handleSetupToggle(ctx context.Context, hc *http.Client, base string, cq *tg
 		row := s.Candidates[dayKey]
 		cfg, _ := loadValidatedForCallback()
 		dateLabel := ""
+		hasOverride := false
 		if cfg != nil {
-			dateLabel = nextWeekdayDateLabel(dayKey, cfg)
+			dateLabel = setupDateLabel(dayKey, cfg, s)
+			hasOverride = hasOneTimeOverrideOn(cfg, sessionDateForDay(s, dayKey, cfg.Location()))
 		}
-		kb, err := buildSetupInlineKeyboard(dayKey, row, s.Picks[dayKey], dateLabel, s.dayMode(dayKey), hasOneTimeOverride(dayKey, cfg))
+		kb, err := buildSetupInlineKeyboard(dayKey, row, s.Picks[dayKey], dateLabel, s.dayMode(dayKey), hasOverride)
 		if err == nil {
 			edited := false
 			if cfg != nil {
@@ -546,10 +584,12 @@ func editSetupKeyboard(ctx context.Context, hc *http.Client, base string, cq *tg
 	}
 	cfg, _ := loadValidatedForCallback()
 	dateLabel := ""
+	hasOverride := false
 	if cfg != nil {
-		dateLabel = nextWeekdayDateLabel(dayKey, cfg)
+		dateLabel = setupDateLabel(dayKey, cfg, s)
+		hasOverride = hasOneTimeOverrideOn(cfg, sessionDateForDay(s, dayKey, cfg.Location()))
 	}
-	kb, err := buildSetupInlineKeyboard(dayKey, s.Candidates[dayKey], s.Picks[dayKey], dateLabel, s.dayMode(dayKey), hasOneTimeOverride(dayKey, cfg))
+	kb, err := buildSetupInlineKeyboard(dayKey, s.Candidates[dayKey], s.Picks[dayKey], dateLabel, s.dayMode(dayKey), hasOverride)
 	if err != nil {
 		return
 	}
