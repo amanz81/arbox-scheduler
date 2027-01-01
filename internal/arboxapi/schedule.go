@@ -45,7 +45,10 @@ type Class struct {
 
 	// DisableCancellationMinutes is how many minutes before class start you
 	// can no longer cancel (0 if always cancellable).
-	DisableCancellationMinutes int `json:"disable_cancellation_time"`
+	// float64: the API returns fractional values (e.g. 6.5) when the box's
+	// no-cancel cutoff lands on a half hour — an int field makes the whole
+	// class fail to decode and silently vanish from schedule results.
+	DisableCancellationMinutes float64 `json:"disable_cancellation_time"`
 	// EnableRegistrationHours is how many hours before class start the
 	// booking window opens (e.g. 24 for most days, 48 for Sunday).
 	EnableRegistrationHours int `json:"enable_registration_time"`

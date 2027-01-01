@@ -46,6 +46,12 @@ type bookingAttempt struct {
 	When       time.Time     `json:"when"`
 	HTTPStatus int           `json:"http_status,omitempty"`
 	Slot       string        `json:"slot,omitempty"` // YYYY-MM-DD HH:MM Category
+	// Position is the user's 1-based place at the moment of the action:
+	// for BOOKED, the registration order (Registered-before + 1); for
+	// WAITLIST, the waitlist place at join (StandBy-before + 1). Derived
+	// from the same tick's day fetch, so a simultaneous booking by someone
+	// else can shift it by one. 0 = unknown.
+	Position int `json:"position,omitempty"`
 	// Terminal flags a failure that will not change on retry (see type doc).
 	Terminal bool `json:"terminal,omitempty"`
 	// TerminalUntil is when we'll let the booker try this schedule_id again
@@ -480,7 +486,8 @@ func tryBookOnce(
 	}
 	if err == nil && res != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 		att.Result = resultBooked
-		return att, fmt.Sprintf("%s — BOOKED (id %d)", slotLabel, cl.ID)
+		att.Position = cl.Registered + 1
+		return att, fmt.Sprintf("%s — BOOKED (id %d, spot #%d of %d)", slotLabel, cl.ID, att.Position, cl.MaxUsers)
 	}
 	att.Result = resultFailed
 	if err != nil && att.Message == "" {
@@ -512,6 +519,7 @@ func tryWaitlistOnce(
 	}
 	if err == nil && res != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 		att.Result = resultWaitlisted
+		att.Position = cl.StandBy + 1
 		return att
 	}
 	att.Result = resultFailed
@@ -541,6 +549,14 @@ func notifyBookingResult(n notify.Notifier, cl arboxapi.Class, att bookingAttemp
 		return
 	}
 	text := fmt.Sprintf("%s · id %d", cl.ResolvedCategoryName(), cl.ID)
+	if att.Position > 0 {
+		switch att.Result {
+		case resultBooked:
+			text += fmt.Sprintf(" · spot #%d of %d", att.Position, cl.MaxUsers)
+		case resultWaitlisted:
+			text += fmt.Sprintf(" · waitlist #%d", att.Position)
+		}
+	}
 	if att.Message != "" {
 		text += " · " + att.Message
 	}
