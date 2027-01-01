@@ -83,9 +83,9 @@ internal/schedule/       Window math (24h / Sunday-48h, DST-correct)
 internal/config/         YAML loader + validator + env overrides
 internal/notify/         Telegram + stdout notifiers
 
-scripts/deploy-oracle.sh Cross-compile + scp + systemctl restart + selftest smoke
+scripts/deploy-vps.sh Cross-compile + scp + systemctl restart + selftest smoke
 docs/FORK-SETUP.md       First-time walkthrough for someone forking the repo
-docs/DEPLOY-ORACLE.md    Production Oracle Cloud runbook
+docs/DEPLOY-VPS.md    Production VPS runbook
 docs/API.md              /api/v1 endpoint reference
 docs/NANOBOT.md          MCP wiring (applies to any native-MCP client)
 ```
@@ -98,8 +98,8 @@ docs/NANOBOT.md          MCP wiring (applies to any native-MCP client)
   without sending a message. Fastest way to validate renderer changes.
 - **`./bin/arbox selftest`** — 8 health checks; part of every deploy's
   smoke gate.
-- **`bash scripts/deploy-oracle.sh`** — builds both `arbox` + `arbox-mcp`
-  binaries, scps to `oracle-vps:~/arbox/bin/*.new`, atomic-swaps,
+- **`bash scripts/deploy-vps.sh`** — builds both `arbox` + `arbox-mcp`
+  binaries, scps to `vps:~/arbox/bin/*.new`, atomic-swaps,
   `sudo systemctl restart arbox`, runs remote selftest. Fails the
   deploy if selftest isn't 8/8.
 - **Branch protection on `main`:** PR required (0 reviewers, so the

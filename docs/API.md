@@ -18,15 +18,15 @@ Two bearer tokens, both 32+ random bytes (use `openssl rand -hex 32`):
 | `ARBOX_API_READ_TOKEN`  | Read-only. Required to call any GET endpoint. |
 | `ARBOX_API_ADMIN_TOKEN` | Admin. Required for every mutation. Also accepted on every read endpoint. |
 
-Set them in the env file the daemon reads. On Oracle that's
+Set them in the env file the daemon reads. On VPS that's
 `~/arbox/data/.env`:
 
 ```bash
-ssh oracle-vps 'cat >> ~/arbox/data/.env' <<EOF
+ssh vps 'cat >> ~/arbox/data/.env' <<EOF
 ARBOX_API_READ_TOKEN=$(openssl rand -hex 32)
 ARBOX_API_ADMIN_TOKEN=$(openssl rand -hex 32)
 EOF
-ssh oracle-vps 'sudo systemctl restart arbox'
+ssh vps 'sudo systemctl restart arbox'
 ```
 
 Pass on every request:
@@ -93,7 +93,7 @@ On 429 we additionally set `Retry-After: <seconds>`.
 ## Examples
 
 > Throughout, replace `$READ` / `$ADMIN` with your tokens and
-> `$BASE` with the daemon's listen address. On the production Oracle VM
+> `$BASE` with the daemon's listen address. On the production VPS VM
 > that's `http://127.0.0.1:8080` (loopback-only, no TLS needed); locally
 > it's also usually `http://127.0.0.1:8080`.
 
@@ -354,7 +354,7 @@ Common `code` values: `unauthorized`, `forbidden`, `bad_request`,
 
 Every mutation request — dry-run or real — writes one JSON line to
 `audit.jsonl` next to the `.env` file (so `~/arbox/data/audit.jsonl` on
-Oracle). Override with `ARBOX_AUDIT_LOG`. The file rotates to `<path>.1`
+VPS). Override with `ARBOX_AUDIT_LOG`. The file rotates to `<path>.1`
 when it exceeds 10 MB; one backup is kept. Mode `0o600`.
 
 Read recent entries via `/api/v1/audit`:

@@ -26,7 +26,7 @@ func main() {
 		Version: Version,
 	}
 	// Put rev + go + os/arch on one line so `arbox --version` output is
-	// enough to answer "is Oracle running what I just pushed?" without SSH.
+	// enough to answer "is VPS running what I just pushed?" without SSH.
 	root.SetVersionTemplate(versionTemplate())
 	root.PersistentFlags().StringVar(&cfgPath, "config", "config.yaml", "path to config YAML")
 

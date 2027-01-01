@@ -43,7 +43,7 @@ type auditEntry struct {
 
 // auditLogPath returns the audit file location, honoring ARBOX_AUDIT_LOG.
 // Defaults next to the other state files (so locally it's the repo root,
-// on the production Oracle VM it's ~/arbox/data/).
+// on the production VPS VM it's ~/arbox/data/).
 func auditLogPath() string {
 	if v := strings.TrimSpace(os.Getenv("ARBOX_AUDIT_LOG")); v != "" {
 		return v

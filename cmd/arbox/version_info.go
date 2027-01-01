@@ -6,7 +6,7 @@ import (
 )
 
 // versionTemplate is what `arbox --version` prints. Kept minimal and
-// machine-parseable so CI and scripts can diff it ("is Oracle running what
+// machine-parseable so CI and scripts can diff it ("is VPS running what
 // main has?") without pulling the full /version Telegram output.
 //
 // Example:

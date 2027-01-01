@@ -20,7 +20,7 @@ info:
 
 servers:
   - url: https://arbox-scheduler.fly.dev
-    description: Production (Oracle VM)
+    description: Production (VPS VM)
   - url: http://localhost:8080
     description: Local dev
 

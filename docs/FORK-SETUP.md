@@ -395,7 +395,7 @@ booker itself, which is what you actually came here for.
 | Daemon logs "no match" for every day | `category_filter.exclude` is swallowing your target class because its title contains an excluded substring | Remove the excluded word from the list, or narrow `include` to something more specific |
 | `http 514 medicalWavierRestricted` on every attempt | Your gym added a medical-waiver requirement | Sign the waiver in the Arbox mobile/web app, then restart the daemon |
 | Booking happens but gets cancelled immediately | You manually cancelled it in the app OR the gym enforces a late-cancel policy that auto-refunds a credit | Check Arbox app for cancellation reason |
-| `http 403` with HTML challenge page in response | Your host's IP is being rate-limited or blocked by Cloudflare (rare, mostly seen on cheap VPS ASNs) | Move to a different host (home IP, Oracle Free Tier, Netcup, Hetzner) or proxy through a residential IP |
+| `http 403` with HTML challenge page in response | Your host's IP is being rate-limited or blocked by Cloudflare (rare, mostly seen on cheap VPS ASNs) | Move to a different host (home IP, VPS, Netcup, Hetzner) or proxy through a residential IP |
 
 ---
 
@@ -405,7 +405,7 @@ Once the daemon has been booking your classes reliably for a week:
 
 - Read the main [README](../README.md) — architecture, tuning, rate limits.
 - If you want to deploy to a VPS instead of running locally, see
-  [`docs/DEPLOY-ORACLE.md`](DEPLOY-ORACLE.md) for the Oracle Cloud Free
+  [`docs/DEPLOY-VPS.md`](DEPLOY-VPS.md) for the VPS Free
   Tier recipe (same $0/month deployment the author uses).
 - Only **then** consider the optional LLM API if that workflow interests
   you.

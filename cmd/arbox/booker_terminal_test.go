@@ -37,7 +37,7 @@ func TestIsTerminalHTTP_514Yes_OthersNo(t *testing.T) {
 
 func TestBookingAttempt_TerminalRoundTrip(t *testing.T) {
 	// Persist + reload must preserve Terminal + TerminalUntil, otherwise
-	// a daemon restart (deploy, OOM, oracle maintenance) would forget and
+	// a daemon restart (deploy, OOM, vps maintenance) would forget and
 	// re-enter the retry storm.
 	dir := t.TempDir()
 	t.Setenv("ARBOX_BOOKING_ATTEMPTS", dir+"/booking_attempts.json")
